@@ -1,0 +1,110 @@
+# Seven layers and seven extra vertices
+
+**Claim.** The supplied coloring of 1,974 vertices gives $R(3,9,9) \ge 1,975$.
+The same verifier also checks the earlier coloring on 714 vertices giving
+$R(3,7,7) \ge 715$.
+
+## Reproduce
+
+Use Python 3.10 or later with its standard library. Give the actual XZ
+witness path as the last argument. Renaming the file does not change the
+verification. The expected command for the new file, from the ramsey directory, is
+
+~~~sh
+python -B check_seed.py witnesses/three-color-ramsey-3-9-9-lower-1975.txt.xz
+~~~
+
+For the earlier witness use the following command, adjusting the path.
+
+~~~sh
+python -B check_seed.py --prime 101 ingredients/714.txt.xz
+~~~
+
+The checker requires one XZ stream containing the upper triangle in increasing
+pair order, one ASCII digit per edge, followed by one LF. It reports both the
+downloaded file hash and the digit hash, excluding the LF from the latter.
+The new file contains 1,947,351 digits with SHA-256
+`d0bf672f324a960cbf53d173a3cddc5f706cdb81e2169f68583da16ed9875445`.
+The digit comparison and clique checks run on every invocation. The hashes
+serve only to identify the witness.
+
+## Construction and attribution
+
+For $(q,k)=(281,8)$ or $(101,6)$ put $m=7q$. Old vertex $v$ in
+$0,\ldots,m-1$ has layer $v\bmod 7$ and column $v\bmod q$. Color each
+old pair by the cyclic distance of its layers and the difference of its
+columns modulo $q$.
+
+| Layer distance | Equal columns | Nonzero square | Nonsquare |
+|---|---:|---:|---:|
+| 0 | Same vertex | 1 | 2 |
+| 1 | 1 | 2 | 1 |
+| 2 | 0 | 1 | 2 |
+| 3 | 2 | 0 | 0 |
+
+The seven extras follow the old vertices. In `check_seed.py`, row $j$ of
+`TO_OLD` gives the seven colors from extra $j$ to layers 0 through 6.
+`AMONG_EXTRAS` gives the upper triangle on the seven extras.
+
+This adapts the coloring from Adam Karabatakis's
+[PR 683](https://github.com/daniel-munro/leaps-in-bounds/pull/683),
+found with Claude Opus 5.6. The adaptation to 281 and this verification
+were developed with OpenAI Codex. See also Chance Kremer,
+[*Explicit lower bounds for 22 classical Ramsey numbers*](https://doi.org/10.5281/zenodo.25099774),
+v1.1, section 3. Kremer's earlier graph on 1,967 vertices gives the bound
+1,968. Under the layer relabeling $i\mapsto2i\bmod7$ from our coordinates
+to his, the old graphs agree except at equal columns and our layer distance
+3, where color 1 in his construction becomes color 2 here. This changes
+$7q$ old edges before adding seven vertices. The verification uses neither
+earlier result as an assumption.
+
+## Why the clique check proves the bound
+
+The checker decodes the actual digits into three undirected graphs. It
+searches directly for a triangle in color 0. For each $c=1,2$, construct
+a loopless graph $H_c$ on the $q$ column labels. Join two labels if their
+nonzero difference is a square for $c=1$, or a nonsquare for $c=2$.
+The checker exhaustively excludes $K_k$ in each $H_c$. The recursive search
+tries each possible first vertex, intersecting the remaining candidates
+with its neighbors. Branches with too few candidates cannot succeed.
+
+An edge-preserving map into $H_c$ excludes $K_k$ in its source, since
+adjacent vertices cannot map to the same label in a loopless graph. Every
+map below is checked on every relevant edge of the actual witness.
+The inverses used in one map merely specify labels. Their suitability
+is tested directly.
+
+Suppose a color-$c$ clique of size $k+1$ exists.
+
+1. **All extras.** These seven vertices are checked exhaustively.
+2. **Two or more extras and at least one old vertex.** For every color-$c$
+   edge between extras, the checker excludes a common old neighbor of that
+   color.
+3. **Exactly one extra.** Its old color-$c$ neighbors map to $H_c$ by
+   column. They therefore cannot contain the other $k$ vertices.
+4. **All old, with a repeated column.** The checker verifies the cyclic
+   shift by one on the whole old graph. Since $q$ divides $m$, this shift
+   preserves equality of columns. Shift a same-column clique pair to
+   $0,y$ with $y$ a nonzero multiple of $q$. The checker tests every
+   possible such color-$c$ edge. Delete $y$. The other $k$ vertices lie in
+   the union of vertex 0 and the common old color-$c$ neighbors of $0,y$.
+   This set maps to $H_c$ by column.
+5. **All old, distinct columns.** Shift one vertex to 0 and delete it.
+   The other $k$ vertices are old color-$c$ neighbors of 0, with nonzero
+   and distinct columns. From this neighborhood discard vertices of
+   column 0 and edges within a column. Every edge of the remaining clique
+   survives. Mapping column $x$ to its inverse modulo $q$ preserves all
+   surviving edges into $H_c$.
+
+Every case is excluded. The graph has $7q+7$ vertices, proving
+$R(3,k+1,k+1)\ge7q+8$.
+
+## Controls
+
+Run `python -B test_seed.py`. It compares the clique search with brute
+force on all 1,024 simple graphs of order five for sizes 1 through 6,
+checks both witnesses generated by the explicit formula, and rejects
+altered digits, malformed sizes, invalid colors, concatenated XZ streams,
+and invalid projections. For the 714-vertex case it bypasses the formula
+comparison, forces forbidden cliques in each color, and checks rejection
+by the mathematical test itself.
